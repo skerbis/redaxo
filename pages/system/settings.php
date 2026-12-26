@@ -36,6 +36,7 @@ use Redaxo\Core\View\HtmlAttributes;
 use Redaxo\Core\View\Message;
 use Symfony\Component\Mailer\Exception\ExceptionInterface as MailerException;
 use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Exception\ExceptionInterface as MimeException;
 
 use function Redaxo\Core\View\escape;
 
@@ -53,7 +54,7 @@ if (null === Env::get('MAILER_DSN')) {
 } else {
     try {
         $mailer = Core::getMailer();
-    } catch (MailerException|InvalidArgumentException $exception) {
+    } catch (MailerException|MimeException|InvalidArgumentException $exception) {
         $mailerError = $exception->getMessage();
     }
 }

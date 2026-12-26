@@ -58,7 +58,19 @@ final readonly class Mailer implements MailerInterface
         $transport = Transport::fromDsn(Env::require('MAILER_DSN'), client: Core::getHttpClient());
 
         $from = Env::get('REX_MAILER_FROM');
-        $recipients = Env::get('REX_MAILER_RECIPIENTS');
+
+        // empty entries (e.g. a trailing comma) are skipped, but a set detour without any address is an error, so that
+        // mails are never delivered to the actual recipients by mistake
+        $detourRecipients = [];
+        if (null !== $recipients = Env::get('REX_MAILER_RECIPIENTS')) {
+            $detourRecipients = array_values(array_map(
+                Address::create(...),
+                array_filter(array_map(trim(...), explode(',', $recipients)), static fn (string $address): bool => '' !== $address),
+            ));
+            if (!$detourRecipients) {
+                throw new InvalidArgumentException(sprintf('The env var "REX_MAILER_RECIPIENTS" must contain at least one address, "%s" given.', $recipients));
+            }
+        }
 
         $logMode = Env::get('REX_MAILER_LOG');
         if (null === $logMode) {
@@ -70,7 +82,7 @@ final readonly class Mailer implements MailerInterface
         return new self(
             $transport,
             defaultFrom: null === $from ? null : Address::create($from),
-            detourRecipients: null === $recipients ? [] : array_map(static fn (string $address) => Address::create(trim($address)), explode(',', $recipients)),
+            detourRecipients: $detourRecipients,
             logMode: $logMode,
             archive: Env::getBool('REX_MAILER_ARCHIVE'),
         );
