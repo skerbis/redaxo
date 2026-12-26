@@ -12,6 +12,7 @@ use Redaxo\Core\Util\Formatter;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Throwable;
 
 use function sprintf;
 
@@ -114,23 +115,29 @@ final class ErrorReport
             return;
         }
 
-        $mailer = Core::getMailer();
-
-        $email = new Email()
-            ->to($recipient)
-            ->subject(Core::getProject()->instanceName . ' - Error Report')
-            ->html($mailBody)
-            ->text(strip_tags($mailBody));
-
-        if (null !== $mailer->defaultFrom) {
-            $email->from(new Address($mailer->defaultFrom->getAddress(), 'REDAXO Error Report'));
-        }
-
         try {
+            $mailer = Core::getMailer();
+
+            $email = new Email()
+                ->to($recipient)
+                ->subject(Core::getProject()->instanceName . ' - Error Report')
+                ->html($mailBody)
+                ->text(strip_tags($mailBody));
+
+            if (null !== $mailer->defaultFrom) {
+                $email->from(new Address($mailer->defaultFrom->getAddress(), 'REDAXO Error Report'));
+            }
+
             $mailer->send($email);
         } catch (TransportExceptionInterface) {
             // already logged by the mailer, the report is tried again on the next request
             return;
+        } catch (Throwable $exception) {
+            // a configuration error (e.g. no sender or no MAILER_DSN) would be thrown again on every request, so it is
+            // only thrown once per interval
+            Core::setConfig('error_report_last_send_time', time());
+
+            throw $exception;
         }
 
         Core::setConfig('error_report_last_errors', $currentErrorsHash);
