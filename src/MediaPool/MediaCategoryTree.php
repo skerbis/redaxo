@@ -8,12 +8,14 @@ use Redaxo\Core\Http\Context;
 use Redaxo\Core\Translation\I18n;
 use Redaxo\Core\View\Component\Icon;
 use Redaxo\Core\View\Component\IconName;
+use Redaxo\Core\View\Component\SideNav;
+use Redaxo\Core\View\Component\SideNavItem;
+use Redaxo\Core\View\Html;
 
 use function in_array;
-use function Redaxo\Core\View\escape;
 
 /**
- * The media categories as a tree of links, with the number of media in each of them.
+ * The media categories as items of a {@see SideNav}, with the number of media in each of them.
  *
  * The root level and the path to the current category are open, as in the linkmap.
  *
@@ -38,7 +40,8 @@ final class MediaCategoryTree
         private readonly ?int $current,
     ) {}
 
-    public function render(): string
+    /** @return list<SideNavItem> */
+    public function items(): array
     {
         $this->permission = Core::requireUser()->getComplexPerm('media');
         $this->counts = [];
@@ -50,28 +53,30 @@ final class MediaCategoryTree
         $category = $this->current ? MediaCategory::get($this->current) : null;
         $this->openIds = $category ? [...$category->path, $category->id] : [];
 
-        return '<ul class="rex-list rex-mediapool-categories">'
-            . $this->item(I18n::msg('pool_all_media'), IconName::Media, ['rex_file_category' => 0, 'media_all' => 1], null === $this->current, array_sum($this->counts))
-            . $this->item(I18n::msg('pool_kats_no'), IconName::MediaCategory, ['rex_file_category' => 0, 'media_all' => 0], 0 === $this->current, $this->counts[0] ?? 0, locked: !$this->permission->hasCategoryPerm(0))
-            . $this->items(MediaCategory::getRootCategories())
-            . '</ul>';
+        return [
+            $this->item(I18n::msg('pool_all_media'), IconName::Media, ['rex_file_category' => 0, 'media_all' => 1], null === $this->current, array_sum($this->counts)),
+            $this->item(I18n::msg('pool_kats_no'), IconName::MediaCategory, ['rex_file_category' => 0, 'media_all' => 0], 0 === $this->current, $this->counts[0] ?? 0, locked: !$this->permission->hasCategoryPerm(0)),
+            ...$this->categoryItems(MediaCategory::getRootCategories()),
+        ];
     }
 
-    /** @param list<MediaCategory> $categories */
-    private function items(array $categories): string
+    /**
+     * @param list<MediaCategory> $categories
+     * @return list<SideNavItem>
+     */
+    private function categoryItems(array $categories): array
     {
-        $items = '';
+        $items = [];
         foreach ($categories as $category) {
             $open = in_array($category->id, $this->openIds, true);
-            $children = $open ? $this->items($category->getChildren()) : '';
 
-            $items .= $this->item(
-                escape($category->name),
+            $items[] = $this->item(
+                $category->name,
                 $open ? IconName::OpenCategory : IconName::Category,
                 ['rex_file_category' => $category->id, 'media_all' => 0],
                 $category->id === $this->current,
                 $this->counts[$category->id] ?? 0,
-                '' === $children ? '' : '<ul class="rex-list">' . $children . '</ul>',
+                $open ? $this->categoryItems($category->getChildren()) : [],
                 !$this->permission->hasCategoryPerm($category->id),
             );
         }
@@ -80,20 +85,19 @@ final class MediaCategoryTree
     }
 
     /**
-     * @param string $label escaped label
      * @param array<string, int> $params
+     * @param list<SideNavItem> $children
      * @param bool $locked whether the user may only view the media of the category: its icon gets a lock
      */
-    private function item(string $label, IconName $icon, array $params, bool $current, int $count, string $children = '', bool $locked = false): string
+    private function item(string $label, IconName $icon, array $params, bool $current, int $count, array $children = [], bool $locked = false): SideNavItem
     {
-        return '<li class="rex-list-item">'
-            . '<a href="' . $this->context->getUrl($params) . '"' . ($current ? ' aria-current="page"' : '') . '>'
-            . (string) new Icon($icon)->render()
-            . ($locked ? (string) new Icon(IconName::Locked, I18n::msg('pool_category_locked'))->render() : '')
-            . ' ' . $label
-            . '<span class="rex-list-suffix">' . $count . '</span>'
-            . '</a>'
-            . $children
-            . '</li>';
+        return new SideNavItem(
+            $label,
+            $this->context->getUrl($params),
+            $current,
+            icon: Html::raw((string) new Icon($icon)->render() . ($locked ? (string) new Icon(IconName::Locked, I18n::msg('pool_category_locked'))->render() : '')),
+            suffix: $count,
+            children: $children,
+        );
     }
 }

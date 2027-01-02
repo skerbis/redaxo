@@ -1,37 +1,11 @@
 /*
- Media pool: the category tree (`.rex-mediapool-categories`, a `.rex-list`), the toolbar above the list
+ Media pool: the categories in a side navigation beside the list, the toolbar above the list
  (`.rex-mediapool-toolbar`: search, sort order and view on the left, the language switch on the right), the kinds of
  files (`.rex-mediapool-filter`) and the media as tiles
  (`.rex-media-tile` in a tiles grid) with the bar of actions for the selected ones (`.rex-mediapool-selection`).
  */
 
 @layer components {
-    .rex-mediapool-categories .rex-list-item > a {
-        position: relative;
-        display: block;
-        padding-left: 22px;
-        color: var(--rex-color-link);
-
-        & > .rex-icon {
-            position: absolute;
-            top: 2px;
-            left: 0;
-        }
-
-        /* the lock on the icon of a category whose media the user may only view */
-        & > .rex-icon-locked {
-            top: 8px;
-            left: 8px;
-            font-size: 0.65em;
-            color: var(--rex-color-text);
-            text-shadow: 0 0 2px var(--rex-color-bg), 0 0 2px var(--rex-color-bg);
-        }
-
-        &[aria-current]:not([aria-current="false"]) {
-            color: var(--rex-color-text);
-        }
-    }
-
     .rex-mediapool-filter {
         margin-top: 10px;
     }

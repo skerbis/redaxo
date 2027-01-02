@@ -28,14 +28,11 @@ use Redaxo\Core\Util\Formatter;
 use Redaxo\Core\Util\Pager;
 use Redaxo\Core\View\Component\Action;
 use Redaxo\Core\View\Component\Badge;
-use Redaxo\Core\View\Component\Breakpoint;
 use Redaxo\Core\View\Component\Button;
 use Redaxo\Core\View\Component\ButtonSize;
 use Redaxo\Core\View\Component\ButtonToolbar;
 use Redaxo\Core\View\Component\ButtonVariant;
 use Redaxo\Core\View\Component\Grid;
-use Redaxo\Core\View\Component\GridColumn;
-use Redaxo\Core\View\Component\GridColumnRule;
 use Redaxo\Core\View\Component\GridGap;
 use Redaxo\Core\View\Component\GridLayoutTiles;
 use Redaxo\Core\View\Component\GridTileSize;
@@ -46,6 +43,7 @@ use Redaxo\Core\View\Component\Pagination;
 use Redaxo\Core\View\Component\Section;
 use Redaxo\Core\View\Component\SegmentedControl;
 use Redaxo\Core\View\Component\SegmentedControlItem;
+use Redaxo\Core\View\Component\SideNav;
 use Redaxo\Core\View\Component\Table;
 use Redaxo\Core\View\Component\TableCell;
 use Redaxo\Core\View\Component\TableColumn;
@@ -469,17 +467,15 @@ $main = new Section(
     header: Html::raw($filterBar),
 );
 
-$categories = new Section(
-    title: new Translatable('pool_kats'),
-    content: Html::raw(new MediaCategoryTree($context, $mediaAll ? null : $rexFileCategory)->render()),
-    options: Controller::getPageObject('mediapool/structure')?->checkPermission(Core::requireUser())
-        ? new Button(new Translatable('pool_cat_list'), Url::backendPage('mediapool/structure', $argUrl), IconName::Edit, size: ButtonSize::Small, hiddenLabel: true, attributes: $modalLink)->render()
-        : '',
-);
-
 echo $listToolbar;
 
-echo new Grid([
-    new GridColumn($categories, [new GridColumnRule(Breakpoint::Lg, width: 3)]),
-    new GridColumn($main, [new GridColumnRule(Breakpoint::Lg, width: 9)]),
-])->render();
+$manageCategories = Controller::getPageObject('mediapool/structure')?->checkPermission(Core::requireUser())
+    ? new Button(new Translatable('pool_cat_list'), Url::backendPage('mediapool/structure', $argUrl), IconName::Edit, size: ButtonSize::Small, hiddenLabel: true, attributes: $modalLink)
+    : null;
+
+echo new SideNav(
+    new MediaCategoryTree($context, $mediaAll ? null : $rexFileCategory)->items(),
+    $main,
+    I18n::msg('pool_kats'),
+    $manageCategories,
+)->render();
